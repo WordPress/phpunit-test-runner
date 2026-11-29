@@ -249,7 +249,9 @@ function process_junit_xml( $xml_string ) {
 	$previous_libxml_setting = libxml_use_internal_errors( true );
 	libxml_clear_errors();
 
-	$xml = simplexml_load_string( $xml_string );
+	// A full run's junit.xml can pass 12 MB, which libxml 2.10 and older refuse
+	// to parse from a string ("Huge input lookup") without LIBXML_PARSEHUGE.
+	$xml = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_PARSEHUGE );
 
 	$errors = libxml_get_errors();
 	libxml_clear_errors();
