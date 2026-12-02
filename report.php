@@ -140,7 +140,7 @@ if ( file_exists( $runner_vars['WPT_PREPARE_DIR'] . '/env.json' ) ) {
 if ( ! empty( $runner_vars['WPT_REPORT_API_KEY'] ) ) {
 
 	// Upload the results and capture the HTTP status and response body
-	list( $http_status, $response_body ) = upload_results( $results, $rev, $message, $env, $runner_vars['WPT_REPORT_API_KEY'] );
+	list( $http_status, $response_body, $curl_error ) = upload_results( $results, $rev, $message, $env, $runner_vars['WPT_REPORT_API_KEY'] );
 
 	// Decode the JSON response body
 	$response = json_decode( $response_body, true );
@@ -156,6 +156,7 @@ if ( ! empty( $runner_vars['WPT_REPORT_API_KEY'] ) ) {
 		// Construct and log an error message with additional details if provided in the response
 		$message  = 'Error uploading results';
 		$message .= isset( $response['message'] ) ? ': ' . $response['message'] : '';
+		$message .= '' !== $curl_error ? ': ' . $curl_error : '';
 		$message .= ' (HTTP status ' . (int) $http_status . ')';
 		error_message( $message );
 

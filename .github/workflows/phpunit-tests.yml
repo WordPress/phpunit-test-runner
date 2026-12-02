@@ -101,7 +101,6 @@ jobs:
 
       - name: Report results
         run: php report.php
-        continue-on-error: true
 
       - name: Cleanup
         run: php cleanup.php
