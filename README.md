@@ -359,7 +359,7 @@ export WPT_DB_HOST="localhost"
 
 **Tables Custom prefix**
 
-(Optionally) Set a custom table prefix to allow concurrency against the same database. This is very useful if you activate the multi-php or multi-environment part.
+(Optionally) Set a custom table prefix to allow concurrency against the same database, for example when several runners share one database server.
 
 ```
 export WPT_TABLE_PREFIX=${WPT_TABLE_PREFIX-wptests_}
@@ -367,26 +367,10 @@ export WPT_TABLE_PREFIX=${WPT_TABLE_PREFIX-wptests_}
 
 **PHP versions**
 
-_There are two options for backward compatibility._
-
-The first one is the binary file / path for the default PHP. If it's empty it will use "php" as the command.
+The binary file / path for the PHP version to test. If it's empty it will use "php" as the command.
 
 ```
 export WPT_PHP_EXECUTABLE=${WPT_PHP_EXECUTABLE-php}
-```
-
-The second one is the optional part. This allow to test more than one PHP versions. The format to use is:
-
-_majorversion1=binary_path1;majorversion2=binary_path2_
-
-or, something like:
-
-`8.1=/bin/php8.1;8.2=/bin/php8.2;8.3=/bin/php8.3`
-
-Use as much versions as you want, but it will take more time. The idea is to put all the versions offered to users.
-
-```
-export WPT_PHP_EXECUTABLE_MULTI="7.4=/bin/php7.4;8.3=/bin/php8.3"
 ```
 
 **PHPUnit execution call**
