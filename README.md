@@ -574,35 +574,83 @@ cat /tmp/wp-test-runner/tests/phpunit/build/logs/env.json
 
 The content of this file is somewhat similar to this:
 
-```bash
+```json
 {
-  "php_version": "7.4.5",
+  "php_version": "8.3.37",
   "php_modules": {
-    "bcmath": false,
-    "curl": "7.4.5",
-    "filter": "7.4.5",
-    "gd": false,
+    "bcmath": "8.3.37",
+    "ctype": "8.3.37",
+    "curl": "8.3.37",
+    "date": "8.3.37",
+    "dom": "20031129",
+    "exif": "8.3.37",
+    "fileinfo": "8.3.37",
+    "filter": "8.3.37",
+    "ftp": false,
+    "gd": "8.3.37",
+    "gettext": false,
+    "gmagick": false,
+    "hash": "8.3.37",
+    "iconv": "8.3.37",
+    "imagick": "3.8.1",
+    "imap": false,
+    "intl": "8.3.37",
+    "json": "8.3.37",
     "libsodium": false,
+    "libxml": "8.3.37",
+    "mbstring": "8.3.37",
     "mcrypt": false,
     "mod_xml": false,
-    "mysqli": "7.4.5",
-    "imagick": false,
-    "pcre": "7.4.5",
-    "xml": "7.4.5",
-    "xmlreader": "7.4.5",
-    "zlib": "7.4.5"
+    "mysqli": "8.3.37",
+    "mysqlnd": "mysqlnd 8.3.37",
+    "openssl": "8.3.37",
+    "pcre": "8.3.37",
+    "pdo_mysql": "8.3.37",
+    "soap": "8.3.37",
+    "sockets": "8.3.37",
+    "sodium": "8.3.37",
+    "xml": "8.3.37",
+    "xmlreader": "8.3.37",
+    "zip": "1.22.3",
+    "zlib": "8.3.37"
   },
+  "gd_info": {
+    "GD Version": "bundled (2.1.0 compatible)",
+    "FreeType Support": true,
+    "FreeType Linkage": "with freetype",
+    "GIF Read Support": true,
+    "GIF Create Support": true,
+    "JPEG Support": true,
+    "PNG Support": true,
+    "WBMP Support": true,
+    "XPM Support": true,
+    "XBM Support": true,
+    "WebP Support": true,
+    "BMP Support": true,
+    "AVIF Support": true,
+    "TGA Read Support": true,
+    "JIS-mapped Japanese Font Support": false
+  },
+  "imagick_info": [
+    "3FR",
+    "3G2",
+    "3GP",
+    "AAI",
+    "AI",
+    "APNG"
+  ],
+  "mysql_version": "8.0.46",
   "system_utils": {
-    "curl": "7.58.0 (x86_64-pc-linux-gnu) libcurl\/7.58.0 OpenSSL\/1.1.1g zlib\/1.2.11 libidn2\/2.3.0 libpsl\/0.19.1 (+libidn2\/2.0.4) nghttp2\/1.30.0 librtmp\/2.3",
-    "ghostscript": "",
-    "imagemagick": false,
-    "openssl": "1.1.1g 21 Apr 2020"
+    "curl": "8.14.1 OpenSSL/3.5.10 1.3.1",
+    "imagemagick": "7.1.1-43",
+    "openssl": "3.5.10 1 Dec 2026 (Library: 3.5.10 1 Dec 2026)"
   },
-  "mysql_version": "mysql Ver 15.1 Distrib 10.4.12-MariaDB, for debian-linux-gnu (x86_64) using readline 5.2",
   "os_name": "Linux",
-  "os_version": "4.15.0-20-generic"
+  "os_version": "6.12.76-linuxkit"
 }
 ```
+
+The `imagick_info` list is shortened here. It lists every image format ImageMagick supports on the server, often more than 200.
 
 In addition to this report, a definitive file with all the information of what happened in the tests. This is the one that includes all the tests that are made (more than 20,000) giving information of the time that they take to be executed, problems that have arisen…
 
