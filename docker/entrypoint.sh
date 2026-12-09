@@ -83,6 +83,13 @@ collect_results() {
 	if [ -f "${logs_dir}/env.json" ]; then
 		cp "${logs_dir}/env.json" "${OUTPUT_DIR}/env.json"
 	fi
+
+	# Results of the plugins listed in WPT_TEST_PLUGINS.
+	for plugin_junit in "${logs_dir}"/junit-*.xml; do
+		if [ -f "${plugin_junit}" ]; then
+			cp "${plugin_junit}" "${OUTPUT_DIR}/"
+		fi
+	done
 }
 
 if run_step prepare; then
