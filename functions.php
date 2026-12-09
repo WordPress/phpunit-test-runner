@@ -66,6 +66,7 @@ function check_required_env( $check_db = true ) {
  *          @type string $WPT_RM_TEST_DIR_CMD        Command for removing the test directory.
  *          @type string $WPT_REPORT_API_KEY         API key for submitting test results.
  *          @type bool   $WPT_DEBUG_MODE             Whether debug mode is enabled.
+ *          @type array  $WPT_TEST_PLUGINS           GitHub repositories (owner/repo) of plugins to test after core.
  *      }
  *  }
  */
@@ -90,6 +91,7 @@ function setup_runner_env_vars() {
 			'WPT_RM_TEST_DIR_CMD' => '' !== $rm_test_dir ? $rm_test_dir : 'rm -rf ' . escapeshellarg( $runner_configuration['WPT_TEST_DIR'] ),
 			'WPT_REPORT_API_KEY'  => trim( getenv( 'WPT_REPORT_API_KEY' ) ),
 			'WPT_DEBUG'           => (bool) getenv( 'WPT_DEBUG' ),
+			'WPT_TEST_PLUGINS'    => wpt_runner_get_test_plugins( getenv( 'WPT_TEST_PLUGINS' ) ),
 		)
 	);
 }
@@ -450,6 +452,49 @@ function wpt_runner_parse_db_host( $host ) {
 		'socket'  => $socket,
 		'is_ipv6' => $is_ipv6,
 	);
+}
+
+/**
+ * Reads the list of plugins to test after the core test suite.
+ *
+ * Each entry is a GitHub repository in the owner/repo form, for example
+ * WordPress/two-factor. Plugin zips from WordPress.org usually leave
+ * out the tests, so the repository is cloned instead. The runner stops when an
+ * entry is not a valid repository name, because the name is used in paths.
+ *
+ * @param string|false $value Comma-separated list from WPT_TEST_PLUGINS.
+ * @return array List of owner/repo names, without duplicates.
+ */
+function wpt_runner_get_test_plugins( $value ) {
+	$plugins = array();
+
+	foreach ( explode( ',', (string) $value ) as $plugin ) {
+		$plugin = trim( $plugin );
+
+		if ( '' === $plugin ) {
+			continue;
+		}
+
+		// GitHub owners use letters, digits and single inner hyphens. The repo part must not be "." or "..".
+		if ( 1 !== preg_match( '/^[A-Za-z0-9](?:-?[A-Za-z0-9])*\/[A-Za-z0-9._-]+$/', $plugin )
+			|| in_array( substr( $plugin, strpos( $plugin, '/' ) + 1 ), array( '.', '..' ), true ) ) {
+			error_message( 'WPT_TEST_PLUGINS has an invalid entry: "' . $plugin . '". Use GitHub repositories in the owner/repo form, separated by commas.' );
+		}
+
+		$plugins[] = $plugin;
+	}
+
+	return array_values( array_unique( $plugins ) );
+}
+
+/**
+ * Returns the directory of a tested plugin, relative to the WordPress checkout.
+ *
+ * @param string $plugin GitHub repository in the owner/repo form.
+ * @return string Relative path of the plugin checkout.
+ */
+function wpt_runner_get_plugin_dir( $plugin ) {
+	return 'wpt-plugins/' . $plugin;
 }
 
 /**
