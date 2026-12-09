@@ -100,7 +100,7 @@ To use the Runner, the following is required to test WordPress version 6.6 or la
 - A database where you can test (tables will be created and destroyed several times)
 - PHP 7.4+
 - MySQL 5.5.5+ / MariaDB 5.5.5+
-- NodeJS 24.x / npm 11.x / grunt (WordPress trunk requires Node.js 24.18 or later and npm 11.16 or later, and `npm install` fails on older versions)
+- NodeJS 26.x / npm 11.x / grunt (WordPress trunk requires Node.js 24.18 or later and npm 11.16 or later, and `npm install` fails on older versions)
 - PHP Composer
 - Git, RSync, WGet, UnZip
 
@@ -127,7 +127,7 @@ FLUSH PRIVILEGES;
 _This is a simple example for Debian / Ubuntu._
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt -y install nodejs
 sudo npm install -g npm@latest
 nodejs --version
@@ -283,10 +283,6 @@ export WPT_SSH_PRIVATE_KEY_BASE64=""
 # Output logging
 # Use 'verbose' to increase verbosity; also runs npm with --loglevel=silly
 export WPT_DEBUG=""
-
-# Certificate validation
-# Use 1 to validate, and 0 to not validate
-export WPT_CERTIFICATE_VALIDATION=1
 
 # WordPress flavor
 # 0 = WordPress (simple version)
@@ -447,16 +443,6 @@ Output logging. Use 'verbose' to increase verbosity. When set, the npm install a
 
 ```
 export WPT_DEBUG=""
-```
-
-**Certificate validation**
-
-TLS Certificate validation. Use `1` to validate, and `0` to not validate.
-
-This may be useful in some environments with OpenSSL limitations (usually local environments).
-
-```
-export WPT_CERTIFICATE_VALIDATION=0
 ```
 
 **WordPress flavor**
