@@ -1,0 +1,183 @@
+name: WordPress Host Test
+author: WordPress.org
+description: >
+  Runs the WordPress PHPUnit test suite on a remote system reachable via SSH and reports the results.
+
+inputs:
+  remote-test-dir:
+    description: >
+      Remote directory in which tests will be run
+    required: true
+  database-host:
+    description: >
+      Database host for running the unit tests
+    required: true
+  database-user:
+    description: >
+      Database user for running the unit tests
+    required: true
+  database-password:
+    description: >
+      Database password for running the unit tests
+    required: true
+  database-name:
+    description: >
+      Database name for running the unit tests
+    required: true
+  ssh-connect:
+    description: >
+      SSH connection string (in the format username@host) for connecting to the
+      hosting environment under test.
+    required: true
+  ssh-private-key:
+    description: >
+      A base64-encoded SSH private key.
+    required: true
+  report-api-key:
+    description: >
+      API key for reporting test results back to wordpress.org; if omitted,
+      test result reporting will be skipped.
+    required: false
+  php-version:
+    description: The version of PHP running in GitHub actions (to match with the version being run on your environment).
+    default: '8.4'
+  test-filter:
+    description: A regular expression to filter tests that should be run.
+    default: '.*'
+  runner-ref:
+    description: >
+      The branch, tag, or commit of WordPress/phpunit-test-runner to run. Pin
+      this to a commit SHA to avoid picking up unreviewed changes.
+    default: 'master'
+
+runs:
+  using: "composite"
+  steps:
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: WordPress/phpunit-test-runner
+        ref: ${{ inputs.runner-ref }}
+        persist-credentials: false
+        path: runner
+
+    - name: Set up PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+      with:
+        php-version: ${{ inputs.php-version }}
+        coverage: none
+
+    - name: Checkout .nvmrc file from wordpress-develop
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: 'WordPress/wordpress-develop'
+        persist-credentials: false
+        path: wordpress-develop
+        sparse-checkout: '.nvmrc'
+        sparse-checkout-cone-mode: false
+
+    - name: Install NodeJS
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: wordpress-develop/.nvmrc
+
+    # Inputs are passed through environment variables, never interpolated into
+    # the scripts, so a value cannot inject shell commands.
+    - name: Prepare SSH private key
+      shell: bash
+      env:
+        SSH_PRIVATE_KEY: ${{ inputs.ssh-private-key }}
+      run: |
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        printf '%s' "$SSH_PRIVATE_KEY" | base64 -d > ~/.ssh/id_rsa
+        chmod 600 ~/.ssh/id_rsa
+
+    # This is added as a separate step to catch SSH connection errors (bad
+    # credentials, or similar) early, since prepare.php takes a while before
+    # even attempting an SSH connection.
+    - name: Test SSH connectivity
+      shell: bash
+      env:
+        SSH_CONNECT: ${{ inputs.ssh-connect }}
+      run: ssh -o StrictHostKeyChecking=no "$SSH_CONNECT" whoami
+
+    - name: Set up the test runner environment
+      shell: bash
+      env:
+        REMOTE_TEST_DIR: ${{ inputs.remote-test-dir }}
+        DB_NAME: ${{ inputs.database-name }}
+        DB_USER: ${{ inputs.database-user }}
+        DB_PASSWORD: ${{ inputs.database-password }}
+        DB_HOST: ${{ inputs.database-host }}
+        SSH_CONNECT: ${{ inputs.ssh-connect }}
+        REPORT_API_KEY: ${{ inputs.report-api-key }}
+        TEST_FILTER: ${{ inputs.test-filter }}
+      run: |
+        echo "::add-mask::$DB_PASSWORD"
+        if [ -n "$REPORT_API_KEY" ]; then
+          echo "::add-mask::$REPORT_API_KEY"
+        fi
+
+        # Extra arguments for the default PHPUnit command. The filter ends up in
+        # a command run on the remote host, so quote it for the shell.
+        phpunit_args="--filter $(printf '%q' "$TEST_FILTER")"
+
+        # Write every value with a random delimiter, so a newline in a value
+        # cannot add extra variables to the environment of the later steps.
+        delimiter="EOF_$(openssl rand -hex 16)"
+        set_env() {
+          {
+            echo "$1<<$delimiter"
+            printf '%s\n' "$2"
+            echo "$delimiter"
+          } >> "$GITHUB_ENV"
+        }
+
+        set_env WPT_PREPARE_DIR /tmp/wp-tests
+        set_env WPT_TEST_DIR "$REMOTE_TEST_DIR"
+        set_env WPT_DB_NAME "$DB_NAME"
+        set_env WPT_DB_USER "$DB_USER"
+        set_env WPT_DB_PASSWORD "$DB_PASSWORD"
+        set_env WPT_DB_HOST "$DB_HOST"
+        set_env WPT_SSH_CONNECT "$SSH_CONNECT"
+        set_env WPT_PHPUNIT_ARGS "$phpunit_args"
+
+    - name: Prepare environment
+      run: php prepare.php
+      shell: bash
+      working-directory: ./runner
+
+    # Failing WordPress tests are expected on many hosts, so a non-zero exit
+    # here does not stop the run. The next step fails the job when the run did
+    # not produce results.
+    - name: Run PHPUnit tests
+      id: tests
+      run: php test.php
+      continue-on-error: true
+      shell: bash
+      working-directory: ./runner
+
+    - name: Check the test run
+      if: ${{ always() && steps.tests.outcome == 'failure' }}
+      shell: bash
+      run: |
+        if ! ssh -o StrictHostKeyChecking=no "$WPT_SSH_CONNECT" test -s "$(printf '%q' "$WPT_TEST_DIR")/tests/phpunit/build/logs/junit.xml"; then
+          echo "::error::The tests did not produce a junit.xml file, so the run did not complete. Check the output of the 'Run PHPUnit tests' step."
+          exit 1
+        fi
+
+    - name: Report the results
+      run: php report.php
+      continue-on-error: true
+      if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && inputs.report-api-key }}
+      shell: bash
+      working-directory: ./runner
+      env:
+        WPT_REPORT_API_KEY: ${{ inputs.report-api-key }}
+
+    - name: Cleanup
+      if: ${{ always() }}
+      run: php cleanup.php
+      shell: bash
+      working-directory: ./runner
