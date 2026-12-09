@@ -40,7 +40,7 @@ services:
       dockerfile: docker/Dockerfile
       args:
         PHP_VERSION: ${PHP_VERSION:-8.3}
-        NODE_VERSION: ${NODE_VERSION:-24}
+        NODE_VERSION: ${NODE_VERSION:-26}
         WPT_UID: ${WPT_UID:-1000}
     depends_on:
       db:
@@ -59,7 +59,6 @@ services:
       WPT_PHPUNIT_CMD: ${WPT_PHPUNIT_CMD:-}
       WPT_PHPUNIT_ARGS: ${WPT_PHPUNIT_ARGS:-}
       WPT_DEBUG: ${WPT_DEBUG:-}
-      WPT_CERTIFICATE_VALIDATION: ${WPT_CERTIFICATE_VALIDATION:-1}
       WPT_IGNORE_TEST_FAILURES: ${WPT_IGNORE_TEST_FAILURES:-}
     volumes:
       - ./output:/output
