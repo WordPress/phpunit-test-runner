@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  # A release is made by pushing a version tag, for example `v1.1.0`.
+  # Tags like `v1` or `v1.1.0-rc.1` do not match and do not start a release.
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+# Runs one release at a time and queues the others, so no release run is dropped
+# and two runs cannot move the major version tag at the same time.
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
+# Disable permissions for all available scopes by default.
+# Any needed permissions should be configured at the job level.
+permissions: {}
+
+jobs:
+  # Publishes a release for a version tag.
+  #
+  # Performs the following steps:
+  # - Creates a GitHub release with generated release notes.
+  # - Points the major version tag (for example `v1`) to the same commit.
+  release:
+    name: Publish the release
+    runs-on: ubuntu-24.04
+    permissions:
+      # Needed to create the release and to move the major version tag.
+      contents: write
+    timeout-minutes: 10
+    # Forks would only create releases nobody uses.
+    if: ${{ github.repository == 'WordPress/phpunit-test-runner' }}
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+
+    steps:
+      # Skips an existing release, so a rerun can still move the major version tag.
+      - name: Create the release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release ${TAG} already exists."
+          else
+            gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
+          fi
+
+      # Hosts that use `@v1` get the new release without changing their workflow.
+      # A fix for an older version (for example `v1.0.5` after `v1.1.0`) leaves the tag alone.
+      - name: Move the major version tag
+        run: |
+          MAJOR="${TAG%%.*}"
+          LATEST=$(gh api --paginate "repos/${GH_REPO}/git/matching-refs/tags/${MAJOR}." --jq '.[].ref | sub("^refs/tags/"; "")' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$LATEST" != "$TAG" ]; then
+            echo "${TAG} is not the latest ${MAJOR} release (${LATEST}). ${MAJOR} is not moved."
+            exit 0
+          fi
+          if gh api "repos/${GH_REPO}/git/ref/tags/${MAJOR}" --silent 2>/dev/null; then
+            gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/${MAJOR}" -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api --method POST "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${MAJOR}" -f sha="$GITHUB_SHA" --silent
+          fi
+          echo "Moved ${MAJOR} to ${GITHUB_SHA}."
