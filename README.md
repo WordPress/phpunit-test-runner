@@ -746,6 +746,38 @@ To open a shell in the runner image instead, use `docker compose run --rm runner
 
 The [Container Tests](.github/workflows/container-tests.yml) workflow runs the same setup on every pull request. It shows the summary on the workflow run and uploads the `output/` directory as an artifact. The [Container Tests Report](.github/workflows/container-tests-report.yml) workflow then posts the summaries as a comment on the pull request, and updates that comment on later runs.
 
+## Staying up to date
+
+New versions of the runner are published as [releases](https://github.com/WordPress/phpunit-test-runner/releases) with a version tag, for example `v1.1.0`. The major version tag (for example `v1`) always points to the latest release of that major version.
+
+To get a notification for each new release, open the repository on GitHub, click **Watch**, choose **Custom** and select **Releases**.
+
+How to update depends on how the runner is installed:
+
+- **Git clone:** run `git pull` on `master`, as [`host-tools/testrunner.sh`](host-tools/testrunner.sh) does before each run. To stay on a release instead, run `git fetch --tags` and `git checkout v1.1.0` (use the latest tag), and set `WPT_SKIP_UPDATE=1` so `testrunner.sh` does not pull `master` again.
+- **Fork running the GitHub Actions workflow:** forks do not update on their own. Click **Sync fork** on the fork page, or run `gh repo sync your-user/phpunit-test-runner`.
+- **GitHub Actions in another repository:** pin the `uses:` line to a release tag and let Dependabot open a pull request when a new release is out. For example, with `uses: WordPress/phpunit-test-runner/.github/actions/wordpress-host-test@v1.1.0` in your workflow, add this `.github/dependabot.yml` to your repository:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+```
+
+### Releasing a new version
+
+For maintainers: push a version tag from `master`, for example:
+
+```bash
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+The [Release](.github/workflows/release.yml) workflow then creates the GitHub release with generated release notes and moves the major version tag (`v1`) to the same commit. Use a new major version (`v2`) for changes that break existing setups, such as a renamed environment variable or a changed action input.
+
 ## Contributing
 
 If you have questions about the process or run into test failures along the way, please [open an issue in the project repository](https://github.com/WordPress/phpunit-test-runner/issues) and we’ll help diagnose/get the documentation updated. Alternatively, you can also pop into the `#hosting` channel on [WordPress.org Slack](https://make.wordpress.org/chat/) for help.
