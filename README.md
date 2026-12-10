@@ -420,7 +420,7 @@ export WPT_RM_TEST_DIR_CMD=""
 
 **Download retries**
 
-How many times to try each download step during preparation: `git clone`, `npm install` and the build, the Composer download and `composer update`. A failed attempt waits 10, 30 and then 60 seconds before the next one, so a short network error does not fail the whole run. Defaults to `3`. Set to `1` to turn retries off.
+How many times to try each download step during preparation: `git clone`, `npm install` and the build, the Composer download and `composer update`. The runner waits 10 seconds after the first failed attempt, 30 after the second and 60 after each later one, so a short network error does not fail the whole run. Defaults to `3`. Set to `1` to turn retries off.
 
 ```
 export WPT_DOWNLOAD_RETRIES=""

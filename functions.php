@@ -142,9 +142,9 @@ function perform_operations( $operations ) {
  * when it fails.
  *
  * Use this only for commands that reach the network, so a short network error
- * does not fail the whole run. Each failed attempt waits 10, 30 and then 60
- * seconds before the next one. When the last attempt fails, the runner stops
- * the same way as perform_operations().
+ * does not fail the whole run. The wait is 10 seconds after the first failed
+ * attempt, 30 after the second and 60 after each later one. When the last
+ * attempt fails, the runner stops the same way as perform_operations().
  *
  * @param array  $operations   A list of shell commands (strings) to execute.
  * @param int    $attempts     How many times to try each command. 1 turns retries off.
