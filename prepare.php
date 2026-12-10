@@ -99,11 +99,29 @@ perform_operations(
 		// Create the preparation directory if it doesn't exist. The '-p' flag creates intermediate directories as required.
 		'mkdir -p ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] ),
 
+	)
+);
+
+/*
+ * git clone needs an empty directory. Stop here when it is not empty, so the
+ * retry below only ever removes what a failed clone left behind.
+ */
+if ( array() !== array_diff( scandir( $runner_vars['WPT_PREPARE_DIR'] ), array( '.', '..' ) ) ) {
+	error_message( 'The preparation directory ' . $runner_vars['WPT_PREPARE_DIR'] . ' is not empty. Empty it or set WPT_PREPARE_DIR to an empty directory, then run again.' );
+}
+
+perform_operations_with_retry(
+	array(
+
 		// Clone the WordPress develop repository from GitHub into the preparation directory.
 		// The '--depth=1' flag creates a shallow clone with a history truncated to the last commit.
 		'git clone --depth=1 https://github.com/WordPress/wordpress-develop.git ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] ),
 
-	)
+	),
+	$runner_vars['WPT_DOWNLOAD_RETRIES'],
+	// git clone refuses a directory that is not empty, so remove what a failed attempt left.
+	// Keep the directory itself, so its permissions stay the same.
+	'find ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] ) . ' -mindepth 1 -delete'
 );
 
 /*
@@ -161,7 +179,7 @@ if ( version_compare( $env_php_version, $required_php_version, '<' ) ) {
 	error_message( 'WordPress requires PHP ' . $required_php_version . ' or later, but the test environment runs PHP ' . $env_php_version . '.' );
 }
 
-perform_operations(
+perform_operations_with_retry(
 	array(
 
 		/*
@@ -171,7 +189,8 @@ perform_operations(
 		 */
 		'cd ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] ) . '; npm install' . $npm_verbosity . ' && npm run build:dev' . $npm_verbosity,
 
-	)
+	),
+	$runner_vars['WPT_DOWNLOAD_RETRIES']
 );
 
 // Log a message indicating the start of the variable replacement process for configuration.
@@ -526,10 +545,11 @@ if ( 0 === $retval ) {
 	// If Composer is not available, download the Composer phar file.
 	log_message( 'Local Composer not found. Downloading latest stable ...' );
 
-	perform_operations(
+	perform_operations_with_retry(
 		array(
 			'wget -O ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] . '/composer.phar' ) . ' https://getcomposer.org/composer-stable.phar',
-		)
+		),
+		$runner_vars['WPT_DOWNLOAD_RETRIES']
 	);
 
 	// Update the command to use the downloaded Composer phar file.
@@ -540,8 +560,14 @@ if ( 0 === $retval ) {
 perform_operations(
 	array(
 		$composer_cmd . 'config platform.php ' . escapeshellarg( $env_php_version ),
-		$composer_cmd . 'update',
 	)
+);
+
+perform_operations_with_retry(
+	array(
+		$composer_cmd . 'update',
+	),
+	$runner_vars['WPT_DOWNLOAD_RETRIES']
 );
 
 /*

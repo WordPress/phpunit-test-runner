@@ -66,6 +66,7 @@ function check_required_env( $check_db = true ) {
  *          @type string $WPT_RM_TEST_DIR_CMD        Command for removing the test directory.
  *          @type string $WPT_REPORT_API_KEY         API key for submitting test results.
  *          @type bool   $WPT_DEBUG_MODE             Whether debug mode is enabled.
+ *          @type int    $WPT_DOWNLOAD_RETRIES       How many times to try each download step. Default 3.
  *      }
  *  }
  */
@@ -75,6 +76,7 @@ function setup_runner_env_vars() {
 	$ssh_options = trim( getenv( 'WPT_SSH_OPTIONS' ) );
 	$php_exec    = trim( getenv( 'WPT_PHP_EXECUTABLE' ) );
 	$rm_test_dir = trim( getenv( 'WPT_RM_TEST_DIR_CMD' ) );
+	$retries     = trim( getenv( 'WPT_DOWNLOAD_RETRIES' ) );
 
 	$runner_configuration = array(
 		'WPT_TEST_DIR' => '' !== $test_dir ? $test_dir : '/tmp/wp-test-runner',
@@ -83,13 +85,14 @@ function setup_runner_env_vars() {
 	return array_merge(
 		$runner_configuration,
 		array(
-			'WPT_PREPARE_DIR'     => '' !== $prepare_dir ? $prepare_dir : '/tmp/wp-test-runner',
-			'WPT_SSH_CONNECT'     => trim( getenv( 'WPT_SSH_CONNECT' ) ),
-			'WPT_SSH_OPTIONS'     => '' !== $ssh_options ? $ssh_options : '-o StrictHostKeyChecking=no',
-			'WPT_PHP_EXECUTABLE'  => '' !== $php_exec ? $php_exec : 'php',
-			'WPT_RM_TEST_DIR_CMD' => '' !== $rm_test_dir ? $rm_test_dir : 'rm -rf ' . escapeshellarg( $runner_configuration['WPT_TEST_DIR'] ),
-			'WPT_REPORT_API_KEY'  => trim( getenv( 'WPT_REPORT_API_KEY' ) ),
-			'WPT_DEBUG'           => (bool) getenv( 'WPT_DEBUG' ),
+			'WPT_PREPARE_DIR'      => '' !== $prepare_dir ? $prepare_dir : '/tmp/wp-test-runner',
+			'WPT_SSH_CONNECT'      => trim( getenv( 'WPT_SSH_CONNECT' ) ),
+			'WPT_SSH_OPTIONS'      => '' !== $ssh_options ? $ssh_options : '-o StrictHostKeyChecking=no',
+			'WPT_PHP_EXECUTABLE'   => '' !== $php_exec ? $php_exec : 'php',
+			'WPT_RM_TEST_DIR_CMD'  => '' !== $rm_test_dir ? $rm_test_dir : 'rm -rf ' . escapeshellarg( $runner_configuration['WPT_TEST_DIR'] ),
+			'WPT_REPORT_API_KEY'   => trim( getenv( 'WPT_REPORT_API_KEY' ) ),
+			'WPT_DEBUG'            => (bool) getenv( 'WPT_DEBUG' ),
+			'WPT_DOWNLOAD_RETRIES' => '' !== $retries ? max( 1, (int) $retries ) : 3,
 		)
 	);
 }
@@ -130,6 +133,53 @@ function perform_operations( $operations ) {
 		if ( 0 !== $return_code ) {
 			error_message( 'Failed to perform operation: ' . $operation . '.' );
 			return;
+		}
+	}
+}
+
+/**
+ * Executes a set of shell commands that download files, trying each again
+ * when it fails.
+ *
+ * Use this only for commands that reach the network, so a short network error
+ * does not fail the whole run. The wait is 10 seconds after the first failed
+ * attempt, 30 after the second and 60 after each later one. When the last
+ * attempt fails, the runner stops the same way as perform_operations().
+ *
+ * @param array  $operations   A list of shell commands (strings) to execute.
+ * @param int    $attempts     How many times to try each command. 1 turns retries off.
+ * @param string $before_retry Optional. A shell command to run before each retry,
+ *                             for example to remove what the failed attempt left.
+ *
+ * @return void This function does not return a value.
+ *
+ * @uses perform_operations() to run the $before_retry command.
+ * @uses error_message() to stop the runner when the last attempt fails.
+ */
+function perform_operations_with_retry( $operations, $attempts, $before_retry = '' ) {
+	$waits = array( 10, 30, 60 );
+
+	foreach ( $operations as $operation ) {
+		for ( $attempt = 1; ; $attempt++ ) {
+			log_message( $operation );
+			passthru( $operation, $return_code );
+
+			if ( 0 === $return_code ) {
+				break;
+			}
+
+			if ( $attempt >= $attempts ) {
+				error_message( 'Failed to perform operation after ' . $attempt . ' attempt(s): ' . $operation . '.' );
+				return;
+			}
+
+			$wait = $waits[ min( $attempt, count( $waits ) ) - 1 ];
+			log_message( 'Attempt ' . $attempt . ' of ' . $attempts . ' failed. Trying again in ' . $wait . ' seconds.' );
+			sleep( $wait );
+
+			if ( '' !== $before_retry ) {
+				perform_operations( array( $before_retry ) );
+			}
 		}
 	}
 }
