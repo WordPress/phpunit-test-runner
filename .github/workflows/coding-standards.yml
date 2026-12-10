@@ -22,11 +22,16 @@ permissions: {}
 
 jobs:
   lint:
-    name: PHP Syntax Check
+    name: PHP Syntax Check (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Lowest supported version first. Hosts run the runner on all of these.
+        php: [ '7.4', '8.0', '8.2', '8.4' ]
 
     steps:
       - name: Checkout repository
@@ -38,7 +43,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php }}
           coverage: none
 
       - name: Check PHP syntax
