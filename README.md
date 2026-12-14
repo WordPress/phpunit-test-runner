@@ -12,7 +12,7 @@ The [phpunit-test-runner](https://github.com/WordPress/phpunit-test-runner) is a
 
 There is a [whole documentation about this tool](https://make.wordpress.org/hosting/test-results-getting-started/). Also, if you want, you can make your test results appear in the [Host Test Results](https://make.wordpress.org/hosting/test-results/) page of WordPress.
 
-The tool can be run manually or through an automated system like Travis. To see how it works and the purpose of this document, will be shown how to run the tests manually.
+The tool can be run manually or through an automated system like GitHub Actions. To see how it works and the purpose of this document, will be shown how to run the tests manually.
 
 ---
 
@@ -35,7 +35,7 @@ At a high level, the test suite runner:
 
 The test suite runner can be used in one of two ways:
 
-1. With GitHub Actions, (or Travis, Circle, or another CI service) as the controller that connects to the remote test environment.
+1. With GitHub Actions (or another CI service) as the controller that connects to the remote test environment.
 2. With the runner cloned to and run directly within the test environment.
 
 For the second way, the [host tools](host-tools/README.md) do most of the work: `host-tools/setup.sh` creates `.env` with prompts, and `host-tools/testrunner.sh` runs the full test cycle in one step for cron.
@@ -57,11 +57,11 @@ source .env
 
 In a CI service, you can set these environment variables through the service's web console. Importantly, the `WPT_SSH_CONNECT` environment variable determines whether the test suite is run locally or against a remote environment.
 
-Concurrently run tests in the same environment by appending build ids to the test directory and table prefix:
+Concurrently run tests in the same environment by appending build ids to the test directory and table prefix. For example, with the run ID of a GitHub Actions workflow:
 
 ```bash
-export WPT_TEST_DIR=wp-test-runner-$TRAVIS_BUILD_NUMBER
-export WPT_TABLE_PREFIX=wptests_$TRAVIS_BUILD_NUMBER\_
+export WPT_TEST_DIR=wp-test-runner-$GITHUB_RUN_ID
+export WPT_TABLE_PREFIX=wptests_${GITHUB_RUN_ID}_
 ```
 
 WordPress's temporary directory (the path returned by `get_temp_dir()`) is set to a `wp-temp` directory inside the test directory, so runs with their own `WPT_TEST_DIR` don't collide on fixed file names in the system temp directory.
@@ -70,7 +70,7 @@ Connect to a remote environment over SSH by having the CI job provision the SSH 
 
 ```bash
 # 1. Create a SSH key pair for the controller to use
-ssh-keygen -t rsa -b 4096 -C "travis@travis-ci.org"
+ssh-keygen -t rsa -b 4096 -C "wp-test-runner"
 
 # 2. base64 encode the private key for use with the environment variable
 cat ~/.ssh/id_rsa | base64 --wrap=0
