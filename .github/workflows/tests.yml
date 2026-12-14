@@ -86,9 +86,11 @@ jobs:
         continue-on-error: true
 
       - name: Report the results
+        id: report
         run: php report.php
-        # Prevent the workflow from stopping if the reporting fails.
-        continue-on-error: true
 
       - name: Cleanup
+        # Clean up after the report ran, even if it failed. Skip it when an earlier
+        # step stopped the job, so another run's files are left alone.
+        if: ${{ !cancelled() && steps.report.outcome != 'skipped' }}
         run: php cleanup.php
