@@ -60,5 +60,6 @@ services:
       WPT_PHPUNIT_ARGS: ${WPT_PHPUNIT_ARGS:-}
       WPT_DEBUG: ${WPT_DEBUG:-}
       WPT_IGNORE_TEST_FAILURES: ${WPT_IGNORE_TEST_FAILURES:-}
+      WPT_TEST_PLUGINS: ${WPT_TEST_PLUGINS:-}
     volumes:
       - ./output:/output

@@ -512,14 +512,13 @@ EOT;
 file_put_contents( $runner_vars['WPT_PREPARE_DIR'] . '/wp-tests-config.php', $contents );
 
 // Check if Composer is installed and available in the PATH.
-$composer_cmd  = 'cd ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] ) . ' && ';
 $retval        = 0;
 $composer_path = escapeshellarg( system( 'which composer', $retval ) );
 
 if ( 0 === $retval ) {
 
 	// If Composer is available, prepare the command to use the Composer binary.
-	$composer_cmd .= $composer_path . ' ';
+	$composer_bin = $composer_path;
 
 } else {
 
@@ -533,8 +532,10 @@ if ( 0 === $retval ) {
 	);
 
 	// Update the command to use the downloaded Composer phar file.
-	$composer_cmd .= $runner_vars['WPT_PHP_EXECUTABLE'] . ' composer.phar ';
+	$composer_bin = $runner_vars['WPT_PHP_EXECUTABLE'] . ' ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] . '/composer.phar' );
 }
+
+$composer_cmd = 'cd ' . escapeshellarg( $runner_vars['WPT_PREPARE_DIR'] ) . ' && ' . $composer_bin . ' ';
 
 // Set the PHP version for Composer to ensure compatibility and update dependencies.
 perform_operations(
@@ -543,6 +544,41 @@ perform_operations(
 		$composer_cmd . 'update',
 	)
 );
+
+/*
+ * Clone the plugins listed in WPT_TEST_PLUGINS and install their dependencies.
+ *
+ * Each plugin is placed in wpt-plugins/<owner>/<repo> inside the checkout, so
+ * it is copied to a remote test environment together with WordPress. test.php
+ * runs the tests of each plugin after the core test suite.
+ *
+ * A plugin that cannot be prepared, for example because its test dependencies
+ * do not support the PHP version of the test environment, is removed and
+ * skipped. It does not stop the core tests from running.
+ */
+foreach ( $runner_vars['WPT_TEST_PLUGINS'] as $plugin ) {
+	$plugin_dir          = $runner_vars['WPT_PREPARE_DIR'] . '/' . wpt_runner_get_plugin_dir( $plugin );
+	$plugin_composer_cmd = 'cd ' . escapeshellarg( $plugin_dir ) . ' && ' . $composer_bin . ' ';
+	$plugin_operations   = array(
+		// Fail instead of waiting for credentials when the repository is private or missing.
+		'GIT_TERMINAL_PROMPT=0 git clone --depth=1 ' . escapeshellarg( 'https://github.com/' . $plugin . '.git' ) . ' ' . escapeshellarg( $plugin_dir ),
+		$plugin_composer_cmd . 'config platform.php ' . escapeshellarg( $env_php_version ),
+		$plugin_composer_cmd . 'update --no-interaction',
+	);
+
+	log_message( 'Preparing plugin ' . $plugin );
+
+	foreach ( $plugin_operations as $operation ) {
+		log_message( $operation );
+		passthru( $operation, $return_code );
+
+		if ( 0 !== $return_code ) {
+			log_message( 'Could not prepare plugin ' . $plugin . '. Its tests will be skipped.' );
+			perform_operations( array( 'rm -rf ' . escapeshellarg( $plugin_dir ) ) );
+			continue 2;
+		}
+	}
+}
 
 /*
  * Transfer the built WordPress codebase to the remote test environment.
@@ -574,6 +610,9 @@ if ( ! empty( $runner_vars['WPT_SSH_CONNECT'] ) ) {
 				. ' --exclude=".cache/"'
 				. ' --exclude=".devcontainer/"'
 				. ' --exclude=".github/"'
+				// Copy the tested plugins whole. The rules below are not anchored, so they would
+				// also drop the tools/ and tests/ directories of each plugin.
+				. ' --include="/wpt-plugins/**"'
 				. ' --exclude="tools/"'
 				// Exclude all subdirectories in tests/ except phpunit/. rsync uses the first rule
 				// that matches, so phpunit/ and its contents are included before tests/* is excluded.

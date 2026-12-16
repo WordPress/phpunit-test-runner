@@ -295,6 +295,10 @@ export WPT_FLAVOR=0
 # 2 = ms-files
 # 3 = external-http
 export WPT_EXTRATESTS=0
+
+# (Optionally) test plugins after the core test suite.
+# Comma-separated GitHub repositories, for example "WordPress/two-factor".
+export WPT_TEST_PLUGINS=""
 ````
 
 ### Configuration file
@@ -563,6 +567,22 @@ export WPT_PHPUNIT_ARGS="--exclude-group the-failing-group,ajax,ms-files,ms-excl
 ```
 
 When `WPT_EXTRATESTS` is not `0`, the runner already limits the run to one group, and the `<exclude>` list does not apply. In that case, list only the group you want to leave out. Listing the group that `WPT_EXTRATESTS` selects would leave no tests to run.
+
+### Testing plugins
+
+The runner can also run the tests of canonical and feature plugins after the core test suite. List their GitHub repositories in `WPT_TEST_PLUGINS`, separated by commas:
+
+```
+export WPT_TEST_PLUGINS="WordPress/two-factor"
+```
+
+`prepare.php` clones each repository into `wpt-plugins/<owner>/<repo>` inside the WordPress checkout and runs `composer update` in it. `test.php` then runs the plugin's own PHPUnit setup with `WP_TESTS_DIR` set to the core test suite of the checkout, so the plugin uses the same `wp-tests-config.php` and database as core.
+
+- The plugin needs a `phpunit.xml.dist` (or `phpunit.xml`), PHPUnit in its Composer dev dependencies, and a test bootstrap that reads `WP_TESTS_DIR`. Plugins made with `wp scaffold plugin-tests` work this way.
+- Plugins that need a build step before their tests, such as an npm build, are not supported yet.
+- `composer update` runs on the machine that prepares the tests, but it picks dependencies for the PHP version of the test environment. A plugin whose test dependencies do not support that version, or that cannot be cloned, is skipped with a message. It does not stop the core tests.
+- The plugin tests run even when core tests fail. A failing plugin is logged but does not fail the run.
+- The results are written to `tests/phpunit/build/logs/junit-<owner>--<repo>.xml`. They are not sent with the report yet, because the reporter on WordPress.org only accepts core results.
 
 ## Creating a report
 
