@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         # Lowest supported version first. Hosts run the runner on all of these.
-        php: [ '7.4', '8.0', '8.2', '8.4' ]
+        php: [ '7.4', '8.0', '8.2', '8.4', '8.5' ]
 
     steps:
       - name: Checkout repository
