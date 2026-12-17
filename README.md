@@ -769,14 +769,16 @@ updates:
 
 ### Releasing a new version
 
-For maintainers: push a version tag from `master`, for example:
+Patch releases are automatic. Every Monday the [Release](.github/workflows/release.yml) workflow releases the next patch version when the runner has changed since the last tag. Changes to workflows, issue templates and documentation do not count. The automation starts after a maintainer pushes the first `v` tag.
+
+For maintainers: to release a minor or major version, or to release without waiting, push a version tag from `master`, for example:
 
 ```bash
 git tag v1.1.0
 git push origin v1.1.0
 ```
 
-The [Release](.github/workflows/release.yml) workflow then creates the GitHub release with generated release notes and moves the major version tag (`v1`) to the same commit. Use a new major version (`v2`) for changes that break existing setups, such as a renamed environment variable or a changed action input.
+The [Release](.github/workflows/release.yml) workflow then creates the GitHub release with generated release notes and moves the major version tag (`v1`) to the same commit. Use a new major version (push `v2.0.0`, and the workflow moves `v2`) for changes that break existing setups, such as a renamed environment variable or a changed action input. Tag it soon after the merge, or the weekly run releases the change as a patch.
 
 ## Contributing
 
