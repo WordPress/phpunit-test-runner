@@ -85,6 +85,14 @@ if ( empty( $wpt_phpunit_cmd ) ) {
 
 // If an SSH connection string is provided, prepend the SSH command to the PHPUnit execution command.
 if ( ! empty( $runner_vars['WPT_SSH_CONNECT'] ) ) {
+	/*
+	 * prepare.php copies only the PHPUnit files to the remote server, so
+	 * tests/qunit/fixtures/ does not exist there. Without this variable, a REST
+	 * API schema test in core tries to write a fixture file to that directory
+	 * and the run reports an error. The assertions of that test still run.
+	 */
+	$wpt_phpunit_cmd = 'export WP_TESTS_SKIP_REST_API_CLIENT_FIXTURE_WRITE=1; ' . $wpt_phpunit_cmd;
+
 	$wpt_phpunit_cmd = 'ssh ' . $runner_vars['WPT_SSH_OPTIONS'] . ' ' . escapeshellarg( $runner_vars['WPT_SSH_CONNECT'] ) . ' ' . escapeshellarg( $wpt_phpunit_cmd );
 }
 
