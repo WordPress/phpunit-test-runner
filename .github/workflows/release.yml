@@ -57,9 +57,9 @@ jobs:
             echo 'No version tag yet. A maintainer pushes the first one.'
             exit 0
           fi
-          # Changes to workflows, repository settings and documentation do not need a release.
+          # Changes to workflows, repository settings, documentation and coding standards tools do not need a release.
           FILES=$(gh api "repos/${GH_REPO}/compare/${LAST}...${GITHUB_SHA}" --jq '.files[].filename')
-          if ! echo "$FILES" | grep -vE '^\.github/(workflows/|ISSUE_TEMPLATE/|[^/]+$)|\.md$|^(LICENSE|\.gitignore|\.travis\.yml|phpcs\.xml\.dist)$' | grep -q .; then
+          if ! echo "$FILES" | grep -vE '^\.github/(workflows/|ISSUE_TEMPLATE/|[^/]+$)|\.md$|^(LICENSE|\.gitignore|\.travis\.yml|phpcs\.xml\.dist|composer\.(json|lock))$' | grep -q .; then
             echo "No runner changes since ${LAST}."
             # The next steps finish this release if an earlier run failed part way.
             echo "TAG=${LAST}" >> "$GITHUB_ENV"
@@ -85,8 +85,9 @@ jobs:
         if: env.TAG != ''
         run: |
           MAJOR="${TAG%%.*}"
-          LATEST=$(gh api --paginate "repos/${GH_REPO}/git/matching-refs/tags/${MAJOR}." --jq '.[].ref | sub("^refs/tags/"; "")' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          # Listed separately, so an API error fails the step instead of looking like an older tag.
+          REFS=$(gh api --paginate "repos/${GH_REPO}/git/matching-refs/tags/${MAJOR}." --jq '.[].ref | sub("^refs/tags/"; "")')
+          LATEST=$(echo "$REFS" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
           if [ "$LATEST" != "$TAG" ]; then
             echo "${TAG} is not the latest ${MAJOR} release (${LATEST}). ${MAJOR} is not moved."
             exit 0

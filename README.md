@@ -756,7 +756,7 @@ How to update depends on how the runner is installed:
 
 - **Git clone:** run `git pull` on `master`, as [`host-tools/testrunner.sh`](host-tools/testrunner.sh) does before each run. To stay on a release instead, run `git fetch --tags` and `git checkout v1.1.0` (use the latest tag), and set `WPT_SKIP_UPDATE=1` so `testrunner.sh` does not pull `master` again.
 - **Fork running the GitHub Actions workflow:** forks do not update on their own. Click **Sync fork** on the fork page, or run `gh repo sync your-user/phpunit-test-runner`.
-- **GitHub Actions in another repository:** pin the `uses:` line to a release tag and let Dependabot open a pull request when a new release is out. For example, with `uses: WordPress/phpunit-test-runner/.github/actions/wordpress-host-test@v1.1.0` in your workflow, add this `.github/dependabot.yml` to your repository:
+- **GitHub Actions in another repository:** this needs the `wordpress-host-test` action from [#245](https://github.com/WordPress/phpunit-test-runner/pull/245), which is not merged yet. After it is merged, pin the `uses:` line to a release tag that includes the action, and let Dependabot open a pull request when a new release is out. For example, with `uses: WordPress/phpunit-test-runner/.github/actions/wordpress-host-test@v1.1.0` in your workflow, add this `.github/dependabot.yml` to your repository:
 
 ```yaml
 version: 2
@@ -769,7 +769,7 @@ updates:
 
 ### Releasing a new version
 
-Patch releases are automatic. Every Monday the [Release](.github/workflows/release.yml) workflow releases the next patch version when the runner has changed since the last tag. Changes to workflows, issue templates and documentation do not count. The automation starts after a maintainer pushes the first `v` tag.
+Patch releases are automatic. Every Monday the [Release](.github/workflows/release.yml) workflow releases the next patch version when the runner has changed since the last tag. Changes to workflows, issue templates, documentation and the coding standards tools (such as `composer.json`) do not count. The automation starts after a maintainer pushes the first `v` tag. Start with `v1.1.0` or later, because the older `1.0.0` tag already has a release named "v1.0.0".
 
 For maintainers: to release a minor or major version, or to release without waiting, push a version tag from `master`, for example:
 
