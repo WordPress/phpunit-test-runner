@@ -581,6 +581,7 @@ export WPT_TEST_PLUGINS="WordPress/two-factor"
 - The plugin needs a `phpunit.xml.dist` (or `phpunit.xml`), PHPUnit in its Composer dev dependencies, and a test bootstrap that reads `WP_TESTS_DIR`. Plugins made with `wp scaffold plugin-tests` work this way.
 - Plugins that need a build step before their tests, such as an npm build, are not supported yet.
 - `composer update` runs on the machine that prepares the tests, but it picks dependencies for the PHP version of the test environment. A plugin whose test dependencies do not support that version, or that cannot be cloned, is skipped with a message. It does not stop the core tests.
+- This runs code from the listed repositories. `composer update` runs their Composer scripts on the machine that prepares the tests, and their tests run on the test machine. Only list repositories that you trust.
 - The plugin tests run even when core tests fail. A failing plugin is logged but does not fail the run.
 - The results are written to `tests/phpunit/build/logs/junit-<owner>--<repo>.xml`. They are not sent with the report yet, because the reporter on WordPress.org only accepts core results.
 

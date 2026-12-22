@@ -562,6 +562,8 @@ foreach ( $runner_vars['WPT_TEST_PLUGINS'] as $plugin ) {
 	$plugin_operations   = array(
 		// Fail instead of waiting for credentials when the repository is private or missing.
 		'GIT_TERMINAL_PROMPT=0 git clone --depth=1 ' . escapeshellarg( 'https://github.com/' . $plugin . '.git' ) . ' ' . escapeshellarg( $plugin_dir ),
+		// Log the tested commit, so a failure can be traced.
+		'git -C ' . escapeshellarg( $plugin_dir ) . ' rev-parse HEAD',
 		$plugin_composer_cmd . 'config platform.php ' . escapeshellarg( $env_php_version ),
 		$plugin_composer_cmd . 'update --no-interaction',
 	);

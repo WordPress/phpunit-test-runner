@@ -471,7 +471,8 @@ function wpt_runner_get_test_plugins( $value ) {
 	$plugins = array();
 
 	foreach ( explode( ',', (string) $value ) as $plugin ) {
-		$plugin = trim( $plugin );
+		// Accept a clone URL suffix, the .git extension is added again when cloning.
+		$plugin = preg_replace( '/\.git$/i', '', trim( $plugin ) );
 
 		if ( '' === $plugin ) {
 			continue;
