@@ -73,7 +73,7 @@ jobs:
           coverage: none
 
       - name: Install NodeJS
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -86,9 +86,11 @@ jobs:
         continue-on-error: true
 
       - name: Report the results
+        id: report
         run: php report.php
-        # Prevent the workflow from stopping if the reporting fails.
-        continue-on-error: true
 
       - name: Cleanup
+        # Clean up after the report ran, even if it failed. Skip it when an earlier
+        # step stopped the job, so another run's files are left alone.
+        if: ${{ !cancelled() && steps.report.outcome != 'skipped' }}
         run: php cleanup.php
