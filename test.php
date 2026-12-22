@@ -88,9 +88,50 @@ if ( ! empty( $runner_vars['WPT_SSH_CONNECT'] ) ) {
 	$wpt_phpunit_cmd = 'ssh ' . $runner_vars['WPT_SSH_OPTIONS'] . ' ' . escapeshellarg( $runner_vars['WPT_SSH_CONNECT'] ) . ' ' . escapeshellarg( $wpt_phpunit_cmd );
 }
 
-// Execute the PHPUnit command.
-perform_operations(
-	array(
-		$wpt_phpunit_cmd,
-	)
-);
+/*
+ * Execute the PHPUnit command.
+ *
+ * The result is checked after the plugin tests below, so a core failure does
+ * not stop the plugins from being tested. The run still fails when core fails.
+ */
+log_message( $wpt_phpunit_cmd );
+passthru( $wpt_phpunit_cmd, $core_return_code );
+
+/*
+ * Run the tests of each plugin listed in WPT_TEST_PLUGINS.
+ *
+ * Each plugin runs its own PHPUnit setup, with WP_TESTS_DIR pointing to the
+ * core test suite of the checkout, so it uses the same wp-tests-config.php
+ * and database. The results are written next to the core junit.xml. They are
+ * not reported yet, and a failing plugin does not fail the run.
+ */
+foreach ( $runner_vars['WPT_TEST_PLUGINS'] as $plugin ) {
+	// prepare.php removes a plugin it could not prepare, and the prepare directory is the source of the remote copy.
+	if ( ! is_dir( $runner_vars['WPT_PREPARE_DIR'] . '/' . wpt_runner_get_plugin_dir( $plugin ) ) ) {
+		log_message( 'Skipping the tests of plugin ' . $plugin . ', because it was not prepared.' );
+		continue;
+	}
+
+	$plugin_junit = $runner_vars['WPT_TEST_DIR'] . '/tests/phpunit/build/logs/junit-' . str_replace( '/', '--', $plugin ) . '.xml';
+	$plugin_cmd   = 'cd ' . escapeshellarg( $runner_vars['WPT_TEST_DIR'] . '/' . wpt_runner_get_plugin_dir( $plugin ) )
+		. ' && WP_TESTS_DIR=' . escapeshellarg( $runner_vars['WPT_TEST_DIR'] . '/tests/phpunit' )
+		. ' ' . $runner_vars['WPT_PHP_EXECUTABLE'] . ' ./vendor/phpunit/phpunit/phpunit --log-junit ' . escapeshellarg( $plugin_junit );
+
+	if ( ! empty( $runner_vars['WPT_SSH_CONNECT'] ) ) {
+		$plugin_cmd = 'ssh ' . $runner_vars['WPT_SSH_OPTIONS'] . ' ' . escapeshellarg( $runner_vars['WPT_SSH_CONNECT'] ) . ' ' . escapeshellarg( $plugin_cmd );
+	}
+
+	log_message( 'Running the tests of plugin ' . $plugin );
+	log_message( $plugin_cmd );
+	passthru( $plugin_cmd, $plugin_return_code );
+
+	if ( 0 === $plugin_return_code ) {
+		log_message( 'Plugin ' . $plugin . ' tests passed. Results: ' . $plugin_junit );
+	} else {
+		log_message( 'Plugin ' . $plugin . ' tests failed with exit code ' . $plugin_return_code . '. Results: ' . $plugin_junit );
+	}
+}
+
+if ( 0 !== $core_return_code ) {
+	error_message( 'Failed to perform operation: ' . $wpt_phpunit_cmd . '.' );
+}
