@@ -651,7 +651,8 @@ function wpt_runner_find_mirror_commit( $svn_path, $revision ) {
 	$status = (int) curl_getinfo( $process, CURLINFO_HTTP_CODE );
 
 	if ( ! is_string( $body ) || 200 !== $status ) {
-		log_message( 'Built assets: the GitHub API answered ' . $status . ' for the mirror commit list.' );
+		$error = curl_error( $process );
+		log_message( 'Built assets: the GitHub API answered ' . $status . ' for the mirror commit list' . ( '' !== $error ? ' (' . $error . ')' : '' ) . '.' );
 		return null;
 	}
 
