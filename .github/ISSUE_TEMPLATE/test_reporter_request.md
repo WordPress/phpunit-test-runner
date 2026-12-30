@@ -21,5 +21,4 @@ For more information, please visit the [Getting Started](https://make.wordpress.
 
 **Bot Profile Details:**
 
-* Bot email address: <!-- name@host.tld -->
 * Bot WordPress profile: <!-- https://profiles.wordpress.org/<botname> -->
