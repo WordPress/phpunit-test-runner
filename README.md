@@ -269,6 +269,11 @@ export WPT_RM_TEST_DIR_CMD=""
 # Use if you manage the database yourself and want to keep the tables.
 export WPT_SKIP_DB_CLEANUP=""
 
+# (Optionally) set how many times to try each download step during preparation
+# (git clone, npm install and build, the Composer download, composer update).
+# Defaults to 3. Set to 1 to turn retries off.
+export WPT_DOWNLOAD_RETRIES=""
+
 # SSH connection string (can also be an alias).
 # Leave empty if tests are meant to run in the same environment.
 export WPT_SSH_CONNECT=""
@@ -411,6 +416,14 @@ export WPT_PHPUNIT_ARGS=""
 
 ```
 export WPT_RM_TEST_DIR_CMD=""
+```
+
+**Download retries**
+
+How many times to try each download step during preparation: `git clone`, `npm install` and the build, the Composer download and `composer update`. The runner waits 10 seconds after the first failed attempt, 30 after the second and 60 after each later one, so a short network error does not fail the whole run. Defaults to `3`. Set to `1` to turn retries off.
+
+```
+export WPT_DOWNLOAD_RETRIES=""
 ```
 
 **SSH connection**
