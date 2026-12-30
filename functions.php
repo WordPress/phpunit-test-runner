@@ -249,7 +249,9 @@ function process_junit_xml( $xml_string ) {
 	$previous_libxml_setting = libxml_use_internal_errors( true );
 	libxml_clear_errors();
 
-	$xml = simplexml_load_string( $xml_string );
+	// A full run's junit.xml can pass 12 MB, which libxml 2.10 and older refuse
+	// to parse from a string ("Huge input lookup") without LIBXML_PARSEHUGE.
+	$xml = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_PARSEHUGE );
 
 	$errors = libxml_get_errors();
 	libxml_clear_errors();
@@ -346,8 +348,9 @@ function process_junit_xml( $xml_string ) {
  * @param string $api_key The API key for authenticating with the reporting API,
  * ensuring secure and authorized access.
  *
- * @return array An array containing two elements: the HTTP status code of the
- * response (int) and the body of the response (string) from the reporting API.
+ * @return array An array containing three elements: the HTTP status code of the
+ * response (int), the body of the response (string) from the reporting API, and
+ * the cURL error message (string, empty when the request reached the API).
  * This can be used to verify successful submission or to handle errors.
  *
  * @uses curl_init(), curl_setopt(), and curl_exec() to perform the HTTP POST
@@ -393,9 +396,10 @@ function upload_results( $results, $rev, $message, $env, $api_key ) {
 
 	$return      = curl_exec( $process );
 	$status_code = curl_getinfo( $process, CURLINFO_HTTP_CODE );
+	$curl_error  = curl_error( $process );
 	curl_close( $process );
 
-	return array( $status_code, $return );
+	return array( $status_code, $return, $curl_error );
 }
 
 /**

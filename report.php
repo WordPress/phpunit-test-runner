@@ -85,7 +85,9 @@ $junit_location = escapeshellarg( $runner_vars['WPT_TEST_DIR'] ) . '/tests/phpun
  * remote path to ensure that the junit.xml results can be accessed or copied over SSH.
  */
 if ( ! empty( $runner_vars['WPT_SSH_CONNECT'] ) ) {
-	$junit_location = '-e "ssh ' . $runner_vars['WPT_SSH_OPTIONS'] . '" ' . escapeshellarg( $runner_vars['WPT_SSH_CONNECT'] . ':' . $junit_location );
+	// Quote the remote path once, together with the host, as prepare.php does. Since rsync 3.2.4 the quotes
+	// of an already quoted WPT_TEST_DIR reach the remote host as part of the path, so the copy fails.
+	$junit_location = '-e "ssh ' . $runner_vars['WPT_SSH_OPTIONS'] . '" ' . escapeshellarg( $runner_vars['WPT_SSH_CONNECT'] . ':' . $runner_vars['WPT_TEST_DIR'] . '/tests/phpunit/build/logs/*' );
 }
 
 // Construct the rsync command for synchronizing the junit.xml file.
@@ -140,7 +142,7 @@ if ( file_exists( $runner_vars['WPT_PREPARE_DIR'] . '/env.json' ) ) {
 if ( ! empty( $runner_vars['WPT_REPORT_API_KEY'] ) ) {
 
 	// Upload the results and capture the HTTP status and response body
-	list( $http_status, $response_body ) = upload_results( $results, $rev, $message, $env, $runner_vars['WPT_REPORT_API_KEY'] );
+	list( $http_status, $response_body, $curl_error ) = upload_results( $results, $rev, $message, $env, $runner_vars['WPT_REPORT_API_KEY'] );
 
 	// Decode the JSON response body
 	$response = json_decode( $response_body, true );
@@ -156,6 +158,7 @@ if ( ! empty( $runner_vars['WPT_REPORT_API_KEY'] ) ) {
 		// Construct and log an error message with additional details if provided in the response
 		$message  = 'Error uploading results';
 		$message .= isset( $response['message'] ) ? ': ' . $response['message'] : '';
+		$message .= '' !== $curl_error ? ': ' . $curl_error : '';
 		$message .= ' (HTTP status ' . (int) $http_status . ')';
 		error_message( $message );
 

@@ -177,7 +177,6 @@ perform_operations(
 // Log a message indicating the start of the variable replacement process for configuration.
 log_message( 'Replacing variables in wp-tests-config.php' );
 
-// Don't validate the TLS certificate. Useful for local environments.
 $contents = file_get_contents( $runner_vars['WPT_PREPARE_DIR'] . '/wp-tests-config-sample.php' );
 
 /*
@@ -576,8 +575,9 @@ if ( ! empty( $runner_vars['WPT_SSH_CONNECT'] ) ) {
 				. ' --exclude=".devcontainer/"'
 				. ' --exclude=".github/"'
 				. ' --exclude="tools/"'
-				// Exclude all subdirectories in tests/ except phpunit/.
-				. ' --exclude="tests/*" --include="tests/phpunit/**"'
+				// Exclude all subdirectories in tests/ except phpunit/. rsync uses the first rule
+				// that matches, so phpunit/ and its contents are included before tests/* is excluded.
+				. ' --include="tests/phpunit/" --include="tests/phpunit/**" --exclude="tests/*"'
 				. ' -e "ssh ' . $runner_vars['WPT_SSH_OPTIONS'] . '" '
 				. escapeshellarg( trailingslashit( $runner_vars['WPT_PREPARE_DIR'] ) )
 				. ' ' . escapeshellarg( $runner_vars['WPT_SSH_CONNECT'] . ':' . $runner_vars['WPT_TEST_DIR'] ),

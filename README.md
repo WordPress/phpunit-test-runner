@@ -38,6 +38,8 @@ The test suite runner can be used in one of two ways:
 1. With GitHub Actions, (or Travis, Circle, or another CI service) as the controller that connects to the remote test environment.
 2. With the runner cloned to and run directly within the test environment.
 
+For the second way, the [host tools](host-tools/README.md) do most of the work: `host-tools/setup.sh` creates `.env` with prompts, and `host-tools/testrunner.sh` runs the full test cycle in one step for cron.
+
 The test runner is configured through environment variables, documented in [`.env.default`](.env.default). It shouldn't need any code modifications; in fact, please refrain from editing the scripts entirely, as it will make it easier to stay up to date.
 
 With a direct Git clone, you can:
@@ -98,7 +100,7 @@ To use the Runner, the following is required to test WordPress version 6.6 or la
 - A database where you can test (tables will be created and destroyed several times)
 - PHP 7.4+
 - MySQL 5.5.5+ / MariaDB 5.5.5+
-- NodeJS 24.x / npm 11.x / grunt (WordPress trunk requires Node.js 24.18 or later and npm 11.16 or later, and `npm install` fails on older versions)
+- NodeJS 26.x / npm 11.x / grunt (WordPress trunk requires Node.js 24.18 or later and npm 11.16 or later, and `npm install` fails on older versions)
 - PHP Composer
 - Git, RSync, WGet, UnZip
 
@@ -125,7 +127,7 @@ FLUSH PRIVILEGES;
 _This is a simple example for Debian / Ubuntu._
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt -y install nodejs
 sudo npm install -g npm@latest
 nodejs --version
@@ -188,7 +190,13 @@ cd phpunit-test-runner/
 
 ## Configuring the Runner
 
-The next step will be to configure the environment. To do this, make a copy of the example file and then configure it.
+The fastest way is the setup script. It checks the required software, asks for the database credentials and the report API key, tests the database connection, and creates `.env`:
+
+```
+./host-tools/setup.sh
+```
+
+To configure the runner by hand, make a copy of the example file and then configure it.
 
 ```
 cp .env.default .env
@@ -276,10 +284,6 @@ export WPT_SSH_PRIVATE_KEY_BASE64=""
 # Use 'verbose' to increase verbosity; also runs npm with --loglevel=silly
 export WPT_DEBUG=""
 
-# Certificate validation
-# Use 1 to validate, and 0 to not validate
-export WPT_CERTIFICATE_VALIDATION=1
-
 # WordPress flavor
 # 0 = WordPress (simple version)
 # 1 = WordPress Multisite
@@ -355,7 +359,7 @@ export WPT_DB_HOST="localhost"
 
 **Tables Custom prefix**
 
-(Optionally) Set a custom table prefix to allow concurrency against the same database. This is very useful if you activate the multi-php or multi-environment part.
+(Optionally) Set a custom table prefix to allow concurrency against the same database, for example when several runners share one database server.
 
 ```
 export WPT_TABLE_PREFIX=${WPT_TABLE_PREFIX-wptests_}
@@ -363,26 +367,10 @@ export WPT_TABLE_PREFIX=${WPT_TABLE_PREFIX-wptests_}
 
 **PHP versions**
 
-_There are two options for backward compatibility._
-
-The first one is the binary file / path for the default PHP. If it's empty it will use "php" as the command.
+The binary file / path for the PHP version to test. If it's empty it will use "php" as the command.
 
 ```
 export WPT_PHP_EXECUTABLE=${WPT_PHP_EXECUTABLE-php}
-```
-
-The second one is the optional part. This allow to test more than one PHP versions. The format to use is:
-
-_majorversion1=binary_path1;majorversion2=binary_path2_
-
-or, something like:
-
-`8.1=/bin/php8.1;8.2=/bin/php8.2;8.3=/bin/php8.3`
-
-Use as much versions as you want, but it will take more time. The idea is to put all the versions offered to users.
-
-```
-export WPT_PHP_EXECUTABLE_MULTI="7.4=/bin/php7.4;8.3=/bin/php8.3"
 ```
 
 **PHPUnit execution call**
@@ -439,16 +427,6 @@ Output logging. Use 'verbose' to increase verbosity. When set, the npm install a
 
 ```
 export WPT_DEBUG=""
-```
-
-**Certificate validation**
-
-TLS Certificate validation. Use `1` to validate, and `0` to not validate.
-
-This may be useful in some environments with OpenSSL limitations (usually local environments).
-
-```
-export WPT_CERTIFICATE_VALIDATION=0
 ```
 
 **WordPress flavor**
@@ -653,6 +631,12 @@ Some suggestions:
   - Using systemd.timer
 
 ### Script en Bash
+
+The runner includes a ready-made script for this: [`host-tools/testrunner.sh`](host-tools/testrunner.sh). It updates the runner and runs the 4 steps. It also runs the report when a test fails, cleans up when a step fails or the run is stopped, and stops when another run is still active. A run killed before cleanup can run stops the next run until `cleanup.php` removes its checkout. Replace `/path/to/phpunit-test-runner` with the directory of your clone, and use it in place of the example below:
+
+```bash
+bash /path/to/phpunit-test-runner/host-tools/testrunner.sh
+```
 
 This is a simple example of a Bash script that could be placed in the directory above the software. For example, at `/home/wptestrunner/`.
 
