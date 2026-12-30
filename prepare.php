@@ -419,6 +419,7 @@ function curl_selected_bits( $k ) {
 }
 $curl_bits                   = curl_version();
 $env['system_utils']['curl'] = implode( ' ', array_values( array_filter( $curl_bits, 'curl_selected_bits', ARRAY_FILTER_USE_KEY ) ) );
+$env['system_utils']['ghostscript'] = trim( (string) shell_exec( 'gs --version 2>/dev/null' ) );
 if ( class_exists( 'Imagick' ) ) {
 	$imagick = new Imagick();
 	$version = $imagick->getVersion();
