@@ -4,7 +4,10 @@ version: 2
 updates:
   # Check for updates to GitHub Actions.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # "/" covers only the workflows and a root action.yml, so list local actions too.
+    directories:
+      - "/"
+      - "/.github/actions/wordpress-host-test"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 10
