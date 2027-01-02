@@ -270,22 +270,57 @@ function process_junit_xml( $xml_string ) {
 
 	// PHPUnit wraps everything in <testsuites>, but a root <testsuite>
 	// element is also a legitimate JUnit shape from other producers.
-	$project = 'testsuite' === $xml->getName() ? $xml : $xml->testsuite;
-	$results = array();
+	$direct_suites = array();
+	if ( 'testsuite' === $xml->getName() ) {
+		$direct_suites[] = $xml;
+	} elseif ( isset( $xml->testsuite ) ) {
+		foreach ( $xml->testsuite as $suite ) {
+			$direct_suites[] = $suite;
+		}
+	}
 
-	if (
-		! isset( $project['tests'] ) || '' === (string) $project['tests'] ||
-		! isset( $project['failures'] ) || '' === (string) $project['failures'] ||
-		! isset( $project['errors'] ) || '' === (string) $project['errors']
-	) {
+	if ( empty( $direct_suites ) ) {
 		error_message( 'junit.xml parsed but contains no usable test result counts, so the test results are unusable. A result without failure and error counts would be displayed as a success. Aborting instead. See https://github.com/WordPress/phpunit-test-runner/issues/311.' );
 	}
 
+	$total_tests    = 0;
+	$total_failures = 0;
+	$total_errors   = 0;
+	$total_time     = 0.0;
+	$has_all_times  = true;
+
+	foreach ( $direct_suites as $suite ) {
+		$tests    = isset( $suite['tests'] ) ? (string) $suite['tests'] : '';
+		$failures = isset( $suite['failures'] ) ? (string) $suite['failures'] : '';
+		$errors   = isset( $suite['errors'] ) ? (string) $suite['errors'] : '';
+
+		if ( ! ctype_digit( $tests ) || ! ctype_digit( $failures ) || ! ctype_digit( $errors ) ) {
+			error_message( 'junit.xml parsed but contains no usable test result counts, so the test results are unusable. A result without failure and error counts would be displayed as a success. Aborting instead. See https://github.com/WordPress/phpunit-test-runner/issues/311.' );
+		}
+
+		$total_tests    += (int) $tests;
+		$total_failures += (int) $failures;
+		$total_errors   += (int) $errors;
+
+		$suite_time = isset( $suite['time'] ) ? trim( (string) $suite['time'] ) : '';
+		if ( '' === $suite_time || ! is_numeric( $suite_time ) ) {
+			$has_all_times = false;
+		} elseif ( $has_all_times ) {
+			$total_time += (float) $suite_time;
+		}
+	}
+
+	if ( 1 === count( $direct_suites ) ) {
+		$time_value = isset( $direct_suites[0]['time'] ) ? (string) $direct_suites[0]['time'] : '';
+	} else {
+		$time_value = $has_all_times ? (string) $total_time : '';
+	}
+
 	$results = array(
-		'tests'    => (string) $project['tests'],
-		'failures' => (string) $project['failures'],
-		'errors'   => (string) $project['errors'],
-		'time'     => (string) $project['time'],
+		'tests'    => (string) $total_tests,
+		'failures' => (string) $total_failures,
+		'errors'   => (string) $total_errors,
+		'time'     => $time_value,
 	);
 
 	$results['testsuites'] = array();
