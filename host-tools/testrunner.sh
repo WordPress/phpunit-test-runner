@@ -58,7 +58,12 @@ fi
 set +u
 # shellcheck source=/dev/null
 source .env
+env_status=$?
 set -u
+if [[ "$env_status" -ne 0 ]]; then
+	echo "Error: could not load configuration from $RUNNER_DIR/.env. Check it for shell errors." >&2
+	exit 1
+fi
 
 # With WPT_SSH_CONNECT set, WPT_PHP_EXECUTABLE is the PHP on the remote test
 # host, so the runner itself runs with the local php, as in the README.
