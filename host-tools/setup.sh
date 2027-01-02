@@ -211,8 +211,16 @@ fi
 
 if [[ -f "$ENV_FILE" ]]; then
 	backup="$ENV_FILE.bak-$(date +%Y%m%d%H%M%S)"
-	cp -p "$ENV_FILE" "$backup"
-	chmod 600 "$backup"
+	if ! cp -p "$ENV_FILE" "$backup"; then
+		rm -f "$backup"
+		echo "Error: could not back up $ENV_FILE to $backup. .env was not changed." >&2
+		exit 1
+	fi
+	if ! chmod 600 "$backup"; then
+		rm -f "$backup"
+		echo "Error: could not set permissions on backup $backup. .env was not changed." >&2
+		exit 1
+	fi
 	echo "Saved the old .env as $backup"
 fi
 
@@ -228,10 +236,17 @@ if [[ -f "$ENV_FILE" ]]; then
 	template="$ENV_FILE"
 fi
 
-tmp="$(mktemp "$RUNNER_DIR/.env.XXXXXX")"
-chmod 600 "$tmp"
+if ! tmp="$(mktemp "$RUNNER_DIR/.env.XXXXXX")" || [[ -z "$tmp" ]]; then
+	echo "Error: could not create temporary file in $RUNNER_DIR. .env was not changed." >&2
+	exit 1
+fi
+if ! chmod 600 "$tmp"; then
+	rm -f "$tmp"
+	echo "Error: could not set permissions on temporary file $tmp. .env was not changed." >&2
+	exit 1
+fi
 written=" "
-while IFS= read -r line || [[ -n "$line" ]]; do
+if ! while IFS= read -r line || [[ -n "$line" ]]; do
 	replaced=0
 	for var in "${VARS[@]}"; do
 		if [[ "$line" == "export $var="* ]]; then
@@ -244,14 +259,26 @@ while IFS= read -r line || [[ -n "$line" ]]; do
 	if [[ $replaced -eq 0 ]]; then
 		printf '%s\n' "$line"
 	fi
-done < "$template" > "$tmp"
+done < "$template" > "$tmp"; then
+	rm -f "$tmp"
+	echo "Error: could not write temporary file $tmp. .env was not changed." >&2
+	exit 1
+fi
 # Add the variables that the current .env does not have yet.
 for var in "${VARS[@]}"; do
 	if [[ "$written" != *" $var "* ]]; then
-		printf 'export %s=%s\n' "$var" "$(shell_quote "${!var:-}")" >> "$tmp"
+		if ! printf 'export %s=%s\n' "$var" "$(shell_quote "${!var:-}")" >> "$tmp"; then
+			rm -f "$tmp"
+			echo "Error: could not write temporary file $tmp. .env was not changed." >&2
+			exit 1
+		fi
 	fi
 done
-mv "$tmp" "$ENV_FILE"
+if ! mv "$tmp" "$ENV_FILE"; then
+	rm -f "$tmp"
+	echo "Error: could not replace $ENV_FILE. .env was not changed." >&2
+	exit 1
+fi
 
 echo "Saved $ENV_FILE (readable only by you)."
 echo
